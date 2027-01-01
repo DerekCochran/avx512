@@ -13,3 +13,10 @@ An agent file for writing fast, correct AVX-512 intrinsics on the AMD Ryzen 9 99
 src/run_all.sh
 ```
 See [src/README.md](src/README.md) for requirements, how to compare with the committed results, and a prompt for AI verification. Only tagged statements have tests so far.
+
+
+## Other repos to mine
+
+https://github.com/intel/cryptography-primitives  
+https://github.com/intel/FastPII  
+https://github.com/intel/cm-compiler  
