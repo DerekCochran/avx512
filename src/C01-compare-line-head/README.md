@@ -12,7 +12,7 @@
 ## Coverage
 - Correctness, against a byte loop, with every buffer between inaccessible pages: every length 0–200 at all 64×64 alignments; every mismatch position for lengths 0–520; positions around each 64-byte step for lengths near 1 KB, 4 KB and 64 KB; a second, opposite mismatch after the first.
 - Speed: lengths 0 to 1 MB around vector boundaries plus mixed 0–256; mismatch in the first 16 bytes, middle, last 16 bytes or none; three alignments; working sets of 16 KB, 512 KB, 16 MB, 64 MB and 256 MB.
-- Not covered: unequal lengths, other compilers or flags, and use inside a larger loop.
+- Not covered: unequal lengths, other compilers or flags, and use inside a larger loop. [stringzilla/](stringzilla/README.md) repeats the comparison on StringZilla's real kernel, including unequal lengths, and adds two wins: mismatch in the last 16 of 65 B, and late or no mismatch in misaligned 4 KB.
 
 ## Baseline
 9900X3D, CPU 2, L1:

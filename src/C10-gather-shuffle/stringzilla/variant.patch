@@ -1,0 +1,14 @@
+--- a/include/stringzilla/utf8_linebreaks/icelake.h	2027-01-01 09:08:31.114020402 -0600
++++ b/include/stringzilla/utf8_linebreaks/icelake.h	2027-01-01 09:08:50.439104629 -0600
+@@ -380,8 +380,9 @@
+     sz_u64_t const is_astral = valid4 & loaded_mask;
+     __m512i palette_indices_u8x64 = sz_utf8_linebreaks_bmp_flat_index_icelake_(high_fixed_u8x64, low_fixed_u8x64);
+     if (replacement) {
+-        __m512i const replacement_indices_u8x64 = sz_utf8_linebreaks_bmp_flat_index_icelake_(
+-            _mm512_set1_epi8((char)0xFF), _mm512_set1_epi8((char)0xFD));
++        // Variant: U+FFFD is a constant, so read its one table byte and broadcast it.
++        __m512i const replacement_indices_u8x64 = _mm512_set1_epi8((char)sz_utf8_linebreaks_flat_bmp_[
++            (sz_size_t)sz_utf8_linebreaks_bmp_page_lut_[0xFF] * 256 + 0xFD]);
+         palette_indices_u8x64 = _mm512_mask_mov_epi8(palette_indices_u8x64, _cvtu64_mask64(replacement),
+                                                      replacement_indices_u8x64);
+     }

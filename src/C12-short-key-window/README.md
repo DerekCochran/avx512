@@ -25,7 +25,7 @@ Each builds the first 16 B of 4 keys, zero-padded, in 4 ZMM lanes, followed by t
 ## Coverage
 - Correctness against a scalar reference: every fixed length 0..140 and mixtures, 0..40 and 127..131 keys, all 64 start offsets, tapes starting at the start of a buffer and ending against a guard page, offsets ending against a guard page.
 - Timing: CPUs 2 and 8 of a 9900X3D, gcc 14, 16 KB to 256 MB, sequential and shuffled batches.
-- Not covered: StringZilla's actual routine, which takes a variable number of keys per window and hashes longer keys in several blocks; greedy variable-count windows; anything past the 16 B prefix; scattered (non-tape) keys; batches that skip long keys and so are not adjacent; other CPUs or compilers.
+- Not covered: StringZilla's actual routine, which takes a variable number of keys per window and hashes longer keys in several blocks; greedy variable-count windows; anything past the 16 B prefix; scattered (non-tape) keys; batches that skip long keys and so are not adjacent; other CPUs or compilers. [stringzilla/](stringzilla/README.md) tests the window behind a fit check in the real `sz_intersect_icelake`: 1.00–1.07x the time of the XMM loads even when every batch fits.
 
 ## Baseline
 CPU 2 (CPU 8 is similar). 16 KB of keys (L1), shuffled, ns per 4 keys. `miss` is `w64` branch misses per 4 keys.

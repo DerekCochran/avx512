@@ -21,7 +21,7 @@ All use unaligned loads, then a one-accumulator 64 B loop and a masked tail.
 - `peak` rows (GB/s): one 8, 16 or 32 KB buffer summed repeatedly, at offset 0 and 1.
 - `sum` rows (ns/call): `BENCH_LENS` and mixed 0–256, offsets 0 and 1, `BENCH_SETS` in shuffled order.
 - `ports` rows: register-only loops of 8 instructions in 1 or 8 dependency chains.
-- Not covered: offsets other than 0 and 1 for speed, aligning the head of a long buffer, XMM/YMM for short inputs, signed bytes, software prefetch, multiple threads, other compilers or flags.
+- Not covered: offsets other than 0 and 1 for speed, aligning the head of a long buffer, XMM/YMM for short inputs, signed bytes, software prefetch, multiple threads, other compilers or flags. On StringZilla's real kernels, [stringzilla/](stringzilla/README.md) (Skylake) adds head alignment and short paths, and [stringzilla-icelake/](stringzilla-icelake/README.md) covers the two-cursor Ice Lake one.
 
 ## Baseline
 9900X3D, both CPUs, 8–32 KB `peak` rows, GB/s:

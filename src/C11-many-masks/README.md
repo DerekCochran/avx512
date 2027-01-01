@@ -28,7 +28,7 @@
 - Lookups, against scalar: 512 B, 1 KB, 2 KB; 0, 8, 16, 24, 32 live; lengths 0–200 at 64 offsets, 4031–4161 at 2; indices 0x00, 0x7F, 0x80, 0xFF and random; random pages in range.
 - `masks` and `lookup` rows (GB/s): one 8 KB buffer, best of 15, variants interleaved.
 - `msum` (19 classes, 9 rules) and `lsum` (2 KB, 16 live) rows (ns/call): `BENCH_LENS` and mixed 0–256, `BENCH_SETS` in shuffled order, offset 0 in each slot.
-- Not covered: carry between windows, real Unicode rule sets, more than 64 distinct operands in GPRs, classes as bit fields, misaligned speed runs, early or late hits (no early exit), live vectors in deeper dependency chains, tables over 2 KB, `.rodata` tables out of L1, other compilers or hand-allocated registers.
+- Not covered: carry between windows, real Unicode rule sets, more than 64 distinct operands in GPRs, classes as bit fields, misaligned speed runs, early or late hits (no early exit), live vectors in deeper dependency chains, tables over 2 KB, `.rodata` tables out of L1, other compilers or hand-allocated registers. In StringZilla's real grapheme kernel (18 masks), `pext` beat compress by 1–5%, and hoisting its 64-entry normalization table (by inlining the classifier) gained about 1.1x ([stringzilla/](stringzilla/README.md)).
 
 ## Baseline
 9900X3D, both CPUs, GB/s over an 8 KB buffer (codepoint density made no difference):

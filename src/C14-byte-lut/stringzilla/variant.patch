@@ -1,0 +1,95 @@
+diff -ru a/include/stringzilla/utf8_graphemes/icelake.h b/include/stringzilla/utf8_graphemes/icelake.h
+--- a/include/stringzilla/utf8_graphemes/icelake.h	2027-01-01 09:49:25.594158944 -0600
++++ b/include/stringzilla/utf8_graphemes/icelake.h	2027-01-01 09:50:04.655331059 -0600
+@@ -249,6 +249,12 @@
+     // Astral (4-byte) lead reconstruction: plane = ((b0 & 7) << 2) | ((b1 >> 4) & 3); mid = ((b1 & F) << 4) |
+     // ((b2 >> 2) & F); low = ((b2 & 3) << 6) | (b3 & 3F); codepoint = (plane << 16) | (mid << 8) | low.
+     __m512i const window_u8x64 = decoded->window_u8x64;
++#if defined(VAR_GRAPHEMES_ASCII)
++    // Variant: an all-ASCII window is one 128-entry lookup.
++    if (!_mm512_movepi8_mask(window_u8x64))
++        return _mm512_permutex2var_epi8(_mm512_load_si512(sz_utf8_graphemes_ascii_desc_), window_u8x64,
++                                        _mm512_load_si512(sz_utf8_graphemes_ascii_desc_ + 64));
++#endif
+     // The BMP `high`/`low` are reconstructed here from the raw lead and the (already edge-zeroed)
+     // neighbour bytes `next1`/`next2`, not read from
+     // `decoded->high_byte_u8x64`/`decoded->low_byte_u8x64`. The substrate's neighbour fetch is an
+diff -ru a/include/stringzilla/utf8_runes/icelake.h b/include/stringzilla/utf8_runes/icelake.h
+--- a/include/stringzilla/utf8_runes/icelake.h	2027-01-01 09:49:25.586259552 -0600
++++ b/include/stringzilla/utf8_runes/icelake.h	2027-01-01 09:50:04.657331119 -0600
+@@ -250,6 +250,14 @@
+     __m512i const quad1_u8x64 = _mm512_load_si512((void const *)(table + 1 * 64));
+     __m512i const quad2_u8x64 = _mm512_load_si512((void const *)(table + 2 * 64));
+     __m512i const quad3_u8x64 = _mm512_load_si512((void const *)(table + 3 * 64));
++#if defined(VAR_LUT256)
++    // Variant: two vpermi2b and one blend on index bit 7.
++    return _mm512_and_si512(
++        _mm512_mask_blend_epi32(_mm512_test_epi32_mask(index_u32x16, _mm512_set1_epi32(0x80)),
++                                _mm512_permutex2var_epi8(quad0_u8x64, index_u32x16, quad1_u8x64),
++                                _mm512_permutex2var_epi8(quad2_u8x64, index_u32x16, quad3_u8x64)),
++        _mm512_set1_epi32(0xFF));
++#endif
+     __m512i const low_six_u32x16 = _mm512_and_si512(index_u32x16, _mm512_set1_epi32(0x3F));
+     __m512i const top_two_u32x16 = _mm512_and_si512(index_u32x16, _mm512_set1_epi32(0xC0));
+     __m512i const permuted0_u32x16 = _mm512_and_si512(_mm512_permutexvar_epi8(low_six_u32x16, quad0_u8x64),
+diff -ru a/include/stringzilla/utf8_sentences/icelake.h b/include/stringzilla/utf8_sentences/icelake.h
+--- a/include/stringzilla/utf8_sentences/icelake.h	2027-01-01 09:49:25.597273486 -0600
++++ b/include/stringzilla/utf8_sentences/icelake.h	2027-01-01 09:50:04.655331059 -0600
+@@ -141,6 +141,16 @@
+ 
+     // Page LUT for codepoint < 0x800 (`high[2:0]:low[7:0]` via a `vpermi2b` segment-pair cascade), gated on a small
+     // lane being present so a pure-3-byte (CJK) window pays nothing here.
++#if defined(VAR_SENTENCES_ASCII)
++    // Variant: when every small lane is ASCII, only the first 128 B of the table can be selected.
++    if (small_lanes_m64 &&
++        !(small_lanes_m64 & (_mm512_test_epi8_mask(high_u8x64, high_u8x64) | _mm512_movepi8_mask(low_u8x64))))
++        classes_u8x64 = _mm512_mask_mov_epi8(
++            classes_u8x64, small_lanes_m64,
++            _mm512_permutex2var_epi8(_mm512_loadu_si512(sz_utf8_sentences_flat_lut_0800_), low_u8x64,
++                                     _mm512_loadu_si512(sz_utf8_sentences_flat_lut_0800_ + 64)));
++    else
++#endif
+     if (small_lanes_m64) {
+         __m512i const in_seven_u8x64 = _mm512_and_si512(low_u8x64, _mm512_set1_epi8(0x7F));
+         __m512i const low_high_bit_u8x64 = sz_utf8_srl8_icelake_(low_u8x64, 7, 0x01);
+diff -ru a/include/stringzilla/utf8_tokens/icelake.h b/include/stringzilla/utf8_tokens/icelake.h
+--- a/include/stringzilla/utf8_tokens/icelake.h	2027-01-01 09:49:25.591420697 -0600
++++ b/include/stringzilla/utf8_tokens/icelake.h	2027-01-01 09:50:04.663331300 -0600
+@@ -275,6 +275,15 @@
+     __m512i const high_u8x64 = _mm512_maskz_mov_epi8(~ascii_m64, high_in_u8x64);
+     __m512i const low_u8x64 = _mm512_mask_mov_epi8(low_in_u8x64, ascii_m64, window_u8x64);
+ 
++#if defined(VAR_TOKENS_BYTES)
++    // Variant: look up all 64 byte lanes at once, with two vpermi2b and one masked move.
++    __m512i const block_id_u8x64 = _mm512_mask_mov_epi8(
++        _mm512_permutex2var_epi8(_mm512_load_si512(sz_utf8_tokens_bmp_block_), high_u8x64,
++                                 _mm512_load_si512(sz_utf8_tokens_bmp_block_ + 64)),
++        _mm512_movepi8_mask(high_u8x64),
++        _mm512_permutex2var_epi8(_mm512_load_si512(sz_utf8_tokens_bmp_block_ + 128), high_u8x64,
++                                 _mm512_load_si512(sz_utf8_tokens_bmp_block_ + 192)));
++#else
+     // Four 16-lane chunks of `high` index the aligned 256-entry block table; recombine byte-ordered.
+     __m512i const high0_u32x16 = _mm512_cvtepu8_epi32(_mm512_castsi512_si128(high_u8x64));
+     __m512i const high1_u32x16 = _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32(high_u8x64, 1));
+@@ -285,6 +294,7 @@
+         sz_utf8_rune_permute256_icelake_(sz_utf8_tokens_bmp_block_, high1_u32x16),
+         sz_utf8_rune_permute256_icelake_(sz_utf8_tokens_bmp_block_, high2_u32x16),
+         sz_utf8_rune_permute256_icelake_(sz_utf8_tokens_bmp_block_, high3_u32x16));
++#endif
+ 
+     // bit_index = block_id*32 + (low>>3), as 16-bit indices in [0, 1664); read through the page network.
+     __m512i const nibble_u8x64 = _mm512_srli_epi16(_mm512_and_si512(low_u8x64, _mm512_set1_epi8((char)0xF8)), 3);
+diff -ru a/include/stringzilla/utf8_wordbreaks/icelake.h b/include/stringzilla/utf8_wordbreaks/icelake.h
+--- a/include/stringzilla/utf8_wordbreaks/icelake.h	2027-01-01 09:49:25.599872338 -0600
++++ b/include/stringzilla/utf8_wordbreaks/icelake.h	2027-01-01 09:50:04.656331089 -0600
+@@ -146,6 +146,10 @@
+ STRINGZILLA_INLINE __m512i sz_utf8_wordbreaks_classify_ascii_icelake_(__m512i ascii_bytes_u8x64) {
+     __m512i const low_table_u8x64 = _mm512_loadu_epi8(sz_utf8_wordbreaks_property_ascii_);
+     __m512i const high_table_u8x64 = _mm512_loadu_epi8(sz_utf8_wordbreaks_property_ascii_ + 64);
++#if defined(VAR_WORDS_ASCII)
++    // Variant: one 128-entry lookup.
++    return _mm512_permutex2var_epi8(low_table_u8x64, ascii_bytes_u8x64, high_table_u8x64);
++#endif
+     __mmask64 const high_half_m64 = _mm512_test_epi8_mask(ascii_bytes_u8x64, _mm512_set1_epi8(0x40));
+     __m512i const low_result_u8x64 = _mm512_permutexvar_epi8(ascii_bytes_u8x64, low_table_u8x64);
+     __m512i const high_result_u8x64 = _mm512_permutexvar_epi8(ascii_bytes_u8x64, high_table_u8x64);

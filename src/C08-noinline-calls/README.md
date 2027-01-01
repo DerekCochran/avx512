@@ -49,7 +49,7 @@ Asm (`objdump -d -M intel`, `call_4_4_1` vs `abi_4_4_1`): `call` keeps probes in
 - **State costs, constants do not (timing confirmed, cause inferred):** with `S` = 0, `abi`/`call` is 1.00–1.15. With `S` > 0 and `W` = 1 it adds 4–7 cycles, not growing from `S` = 4 to 8, which fits store-forwarding latency in the loop-carried chain rather than store throughput. Longer helpers hide it (`W` = 32: <= 1.1).
 - **`call` over `inl` (inferred):** about 2 cycles: call/return, and the helper rebuilds its constants (`mov` + `vpbroadcast`) on every call instead of once per loop.
 
-### StringZilla (observation F6, asm only, not timed)
+### StringZilla (asm only, not timed)
 At commit `71e4ca7a`, compiled with `gcc-14 -O3 -march=znver5`: the Georgian uncased-search loop in `sz_utf8_uncased_search_icelake` calls its `noinline` alarm and fold helpers, yet keeps the block in `zmm6` and the probes in `zmm7`–`zmm10` across them. It reloads a 16-bit mask and shift counts from the stack, no ZMM. Other scripts' loops and other compilers were not checked.
 
 ## Not isolated

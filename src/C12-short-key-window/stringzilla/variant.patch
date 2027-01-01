@@ -1,0 +1,99 @@
+--- a/include/stringzilla/intersect/icelake.h	2027-01-01 09:01:59.314511009 -0600
++++ b/include/stringzilla/intersect/icelake.h	2027-01-01 09:04:29.114028944 -0600
+@@ -70,6 +70,64 @@
+ #if STRINGZILLA_TARGET_ICELAKE
+ #if STRINGZILLA_FAMILY_INTERSECT
+ 
++/* Variant: one 64 B window when all 4 keys fit in it, else the original 4 XMM loads.
++ * WINDOW_VARIANT 1 masks the window load; 2 loads it unmasked unless it would cross a page; 3 is 2 with
++ * the fit check and index built from the views in one ZMM. */
++STRINGZILLA_INLINE __m512i sz_h08_load4_(sz_string_view_t const *batch) {
++    sz_size_t const first = (sz_size_t)batch[0].start;
++#if WINDOW_VARIANT == 3
++    /* The 4 views are 64 B of {start, length}, one per 128-bit lane: check the fit and build the index in registers. */
++    __m512i const relative = _mm512_sub_epi64(_mm512_loadu_si512((void const *)batch),
++                                              _mm512_maskz_set1_epi64(0x55, (long long)first));
++    __m512i const ends = _mm512_add_epi64(relative, _mm512_bsrli_epi128(relative, 8));
++    __m512i const limit = _mm512_set1_epi64(64);
++    int const fits = (_mm512_mask_cmplt_epu64_mask(0x55, relative, limit) == 0x55) &
++                     (_mm512_mask_cmple_epu64_mask(0x55, ends, limit) == 0x55);
++    if (fits & (_mm512_mask_test_epi64_mask(0x55, ends, ends) != 0) & ((first & 4095) <= 4096 - 64)) {
++        __m512i const iota = _mm512_broadcast_i32x4(
++            _mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15));
++        __m512i const starts = _mm512_shuffle_epi8(relative, _mm512_setzero_si512());
++        __m512i const lengths = _mm512_shuffle_epi8(relative, _mm512_set1_epi8(8));
++        return _mm512_maskz_permutexvar_epi8(_mm512_cmplt_epu8_mask(iota, lengths), _mm512_add_epi8(iota, starts),
++                                             _mm512_loadu_si512((void const *)batch[0].start));
++    }
++#else
++    sz_size_t const o1 = (sz_size_t)batch[1].start - first, o2 = (sz_size_t)batch[2].start - first,
++                    o3 = (sz_size_t)batch[3].start - first;
++    sz_size_t const e0 = batch[0].length, e1 = o1 + batch[1].length, e2 = o2 + batch[2].length,
++                    e3 = o3 + batch[3].length;
++    if (((o1 | o2 | o3) < 64) & (e1 <= 64) & (e2 <= 64) & (e3 <= 64)) {
++        sz_size_t const end = sz_max_of_two(sz_max_of_two(e0, e1), sz_max_of_two(e2, e3));
++        __m512i window;
++#if WINDOW_VARIANT == 2
++        /* Empty keys may point at unmapped memory, so an empty span stays masked. */
++        if (end && (first & 4095) <= 4096 - 64) window = _mm512_loadu_si512((void const *)batch[0].start);
++        else
++#endif
++            window = _mm512_maskz_loadu_epi8(sz_u64_mask_until_(end), batch[0].start);
++        __m512i const iota = _mm512_broadcast_i32x4(
++            _mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15));
++        __m512i const starts = _mm512_set_epi32(
++#define sz_h08_x4_(x) (int)((x) * 0x01010101u), (int)((x) * 0x01010101u), (int)((x) * 0x01010101u), (int)((x) * 0x01010101u)
++            sz_h08_x4_((sz_u32_t)o3), sz_h08_x4_((sz_u32_t)o2), sz_h08_x4_((sz_u32_t)o1), sz_h08_x4_(0u));
++        __m512i const lengths = _mm512_set_epi32(
++            sz_h08_x4_((sz_u32_t)batch[3].length), sz_h08_x4_((sz_u32_t)batch[2].length),
++            sz_h08_x4_((sz_u32_t)batch[1].length), sz_h08_x4_((sz_u32_t)batch[0].length));
++#undef sz_h08_x4_
++        return _mm512_maskz_permutexvar_epi8(_mm512_cmplt_epu8_mask(iota, lengths), _mm512_add_epi8(iota, starts),
++                                             window);
++    }
++#endif
++    __m512i prefixes = _mm512_castsi128_si512(
++        _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[0].length), batch[0].start));
++    prefixes = _mm512_inserti64x2(prefixes,
++                                  _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[1].length), batch[1].start), 1);
++    prefixes = _mm512_inserti64x2(prefixes,
++                                  _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[2].length), batch[2].start), 2);
++    return _mm512_inserti64x2(prefixes,
++                              _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[3].length), batch[3].start), 3);
++}
++
+ STRINGZILLA_API sz_status_t sz_intersect_icelake( //
+     sz_strings_view_t const *first_strings, sz_strings_view_t const *second_strings, sz_u64_t seed,
+     sz_size_t *intersection_count_ptr,                       //
+@@ -176,14 +234,7 @@
+             // Now let's load the first bytes of each string.
+             sz_u256_vec_t batch_hashes_vec;
+             sz_u512_vec_t batch_prefixes_vec;
+-            batch_prefixes_vec.zmm = _mm512_castsi128_si512(
+-                _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[0].length), batch[0].start));
+-            batch_prefixes_vec.zmm = _mm512_inserti64x2(
+-                batch_prefixes_vec.zmm, _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[1].length), batch[1].start), 1);
+-            batch_prefixes_vec.zmm = _mm512_inserti64x2(
+-                batch_prefixes_vec.zmm, _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[2].length), batch[2].start), 2);
+-            batch_prefixes_vec.zmm = _mm512_inserti64x2(
+-                batch_prefixes_vec.zmm, _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[3].length), batch[3].start), 3);
++            batch_prefixes_vec.zmm = sz_h08_load4_(batch);
+ 
+             // Reuse the already computed state for hashes
+             sz_hash_state_aligned_for_short_x4_t batch_hashes_states = batch_hashes_states_initial;
+@@ -287,14 +338,7 @@
+             // Now let's load the first bytes of each string.
+             sz_u256_vec_t batch_hashes_vec;
+             sz_u512_vec_t batch_prefixes_vec;
+-            batch_prefixes_vec.zmm = _mm512_castsi128_si512(
+-                _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[0].length), batch[0].start));
+-            batch_prefixes_vec.zmm = _mm512_inserti64x2(
+-                batch_prefixes_vec.zmm, _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[1].length), batch[1].start), 1);
+-            batch_prefixes_vec.zmm = _mm512_inserti64x2(
+-                batch_prefixes_vec.zmm, _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[2].length), batch[2].start), 2);
+-            batch_prefixes_vec.zmm = _mm512_inserti64x2(
+-                batch_prefixes_vec.zmm, _mm_maskz_loadu_epi8(sz_u16_mask_until_(batch[3].length), batch[3].start), 3);
++            batch_prefixes_vec.zmm = sz_h08_load4_(batch);
+ 
+             // Reuse the already computed state for hashes
+             sz_hash_state_aligned_for_short_x4_t batch_hashes_states = batch_hashes_states_initial;

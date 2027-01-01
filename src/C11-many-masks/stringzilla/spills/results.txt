@@ -1,0 +1,7 @@
+2027-01-01
+compiler: gcc-14 (Ubuntu 14.3.0-14ubuntu1.1) 14.3.0
+StringZilla: v5.3.2-382-g10b12748
+Static instruction counts per function, ZMM only.
+function                       vpermi2b   rodata  stack_load stack_store
+sz_utf8_graphemes_icelake_           88      166           0           0
+sz_utf8_wordbreaks_icelake_          38       90          84          50
