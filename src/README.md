@@ -46,6 +46,8 @@ Every claim must test, and list in its `README.md` what it does not cover:
    | `results.txt` | Committed baseline, written by `run.sh` only |
 
    `results.local.txt` is written by runs and ignored by git. An extra source file that `run.sh` does not build is allowed only for a manual check, and must be described under Coverage.
+
+   A test of the claim on StringZilla's real code goes in `src/Cnn-name/stringzilla/` (or `stringzilla-<isa>/`), not in a new claim directory. It has its own `README.md`, `bench.c`, `run.sh` and `results.txt`, plus `kernel.c` and `variant.patch` if it compares a patched header. It needs a StringZilla checkout (`SZ=/path`), and `run_all.sh` does not run it. Link it from the claim's README and evidence row.
 2. Write `README.md` with these lines and headings, in this order. Use `###` for anything extra.
 
    ```markdown

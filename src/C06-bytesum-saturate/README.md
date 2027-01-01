@@ -35,7 +35,7 @@
 - `ports` rows: register-only `vpdpbusd` / `vpdpbusds`, 1 and 8 chains.
 - `peak` and `sum` rows as in C03.
 - `sz_check.c` (manual, needs StringZilla; run once at `71e4ca7a`, passed): the real `sz_bytesum_icelake` on the same small lengths and fills, around 1 MiB at all offsets, and 0xFF up to 4.1 GiB at offset 1. It is not part of `run.sh`.
-- Not covered: StringZilla's non-temporal path with other fills above 3 MiB, its dispatcher, speed of the real StringZilla kernel, speed offsets other than 0 and 1, other compilers or flags.
+- Not covered: StringZilla's non-temporal path with other fills above 3 MiB, its dispatcher, speed of the real StringZilla kernel (see [C03 on Ice Lake](../C03-byte-sum/stringzilla-icelake/README.md)), speed offsets other than 0 and 1, other compilers or flags.
 
 ## Baseline
 9900X3D, CPUs 2 and 8.

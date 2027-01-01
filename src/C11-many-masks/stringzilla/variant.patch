@@ -1,0 +1,24 @@
+--- a/include/stringzilla/utf8_graphemes/icelake.h	2027-01-01 09:06:30.102687480 -0600
++++ b/include/stringzilla/utf8_graphemes/icelake.h	2027-01-01 09:07:40.032500129 -0600
+@@ -455,9 +455,18 @@
+     sz_utf8_graphemes_window_t result;
+     result.codepoint_count = (sz_size_t)_mm_popcnt_u64(start_lanes);
+     result.byte_span = byte_span;
+-    __m512i const dense_descriptors_u8x64 = _mm512_maskz_compress_epi8(start_mask_m64, descriptors_per_lane_u8x64);
+-    sz_u64_t const dense_boundary = sz_utf8_graphemes_window_boundaries_icelake_(dense_descriptors_u8x64,
+-                                                                                 (int)result.codepoint_count, carry);
++    // U8 variant: build each class mask over byte lanes, then `pext` it into the dense codepoint domain.
++    (void)start_mask_m64;
++    sz_u64_t const valid = (result.codepoint_count >= 64) ? ~0ull : ((1ull << result.codepoint_count) - 1);
++    sz_utf8_graphemes_window_masks_t masks = sz_utf8_graphemes_build_masks_icelake_(descriptors_per_lane_u8x64, ~0ull);
++    for (int class_index = 0; class_index < 14; ++class_index)
++        masks.class_bit[class_index] = _pext_u64(masks.class_bit[class_index], start_lanes);
++    masks.extended_pictographic = _pext_u64(masks.extended_pictographic, start_lanes);
++    masks.indic_consonant = _pext_u64(masks.indic_consonant, start_lanes);
++    masks.indic_extend = _pext_u64(masks.indic_extend, start_lanes);
++    masks.indic_linker = _pext_u64(masks.indic_linker, start_lanes);
++    sz_u64_t const dense_boundary = sz_utf8_graphemes_window_boundaries_(&masks, (int)result.codepoint_count, valid,
++                                                                         carry);
+     // Scatter the dense boundary bits back to their codepoint-start byte lanes: `_pdep_u64` deposits the j-th dense
+     // bit into the j-th set bit of `start_lanes`, recovering the byte-domain boundary mask the drains consume.
+     result.boundary = _pdep_u64(dense_boundary, start_lanes);

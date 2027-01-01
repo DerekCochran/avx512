@@ -11,7 +11,7 @@ Audited: `/home/djc/git/StringZilla` at `71e4ca7a` (6.0.0-rc.1). Rules: [avx512.
 
 ## How to work an item
 
-- Order: B items first (possible correctness bugs), then T3, then the rest.
+- Order: B items first (possible correctness bugs), then the rest.
 - Remove an item only once the **real StringZilla code** has been tested and shown to have no issue. A model kernel or a partial asm check is not enough.
 - Check results against the serial version: small and large inputs, odd offsets, edge cases.
 
@@ -20,10 +20,6 @@ Full evidence still needed for partly tested items:
 | ID | So far | Still needed |
 |---|---|---|
 | F6 | gcc-14 Georgian loop: no vector reload (asm) | every script's loop, GCC and Clang; time against force-inline |
-| H8 | [C12] fixed 4-key model | time the real routine, with variable key counts and longer keys |
-| U8 | [C11] model kernel | time both variants inside the real grapheme kernel |
-| U6 | [C10] model loop supports keeping gathers | constant U+FFFD gather vs precomputed constant in the real line-break kernel |
-| T3 | [C06] model: 0.45–0.75x; results correct | time the real `sz_bytesum_icelake` vs 4× `vpsadbw` across sizes and offsets |
 
 ## Correctness
 
@@ -38,9 +34,9 @@ Full evidence still needed for partly tested items:
 
 | ID | Where | Rule | Observation | How to test | Conf | Status |
 |---|---|---|---|---|---|---|
-| T1 | `compare/skylake.h:39-54` `sz_order_skylake_` | [C01] | Masked head up to alignment, the listed anti-pattern. | vs unaligned-from-0, random alignment and mismatch position | H | open |
-| T2 | `hash/skylake.h:88-94` `sz_bytesum_skylake` | [C03] | One `vpsadbw` accumulator below 1 MiB (two in the huge path); ~2x in L1. | 1 vs 4 accumulators, 4–32 KiB | H | open |
-| T3 | `hash/icelake.h:109-124` `sz_bytesum_icelake` | [C03] | Alternates `vpsadbw`/`vpdpbusds`, two accumulators. | vs 4× `vpsadbw` | H | [C06] minimal same-shape kernel: 0.45–0.75x rate in L1; real kernel correct, speed not timed |
+| T1 | `compare/skylake.h:39-54` `sz_order_skylake_` | [C01] | Masked head up to alignment, the listed anti-pattern. | vs unaligned-from-0, random alignment and mismatch position | H | confirmed slower on short / early-mismatch: removing the head gives 1.2–5x (e.g. equal 16 B 5.1 vs 1.9 ns). The head wins misaligned 4 KB (0.73–0.86x) and some 65–128 B late mismatches, so a fix should keep those. Test: [T01](../src/C01-compare-line-head/stringzilla/README.md) |
+| T2 | `hash/skylake.h:88-94` `sz_bytesum_skylake` | [C03] | One `vpsadbw` accumulator below 1 MiB (two in the huge path); ~2x in L1. | 1 vs 4 accumulators, 4–32 KiB | H | confirmed slower: 1.7–2.7x the time of the same function with 4 aligned accumulators at 4–32 KiB, 1.5–1.9x at 256–512 KiB; ties from 1 MiB. Fix: 4 accumulators in the mid path, keeping its short paths and aligned head. Test: [T02](../src/C03-byte-sum/stringzilla/README.md) |
+| T3 | `hash/icelake.h:109-124` `sz_bytesum_icelake` | [C03] | Alternates `vpsadbw`/`vpdpbusds`, two accumulators. | vs 4× `vpsadbw` | H | confirmed slower: 1.4–1.8x the time of 4 aligned accumulators at 128 B–4 KiB, 2.0–2.6x at 16–32 KiB, 1.45–1.9x at 256–512 KiB; ties from 1 MiB. At most 13% faster than `sz_bytesum_skylake`, slower below 1 KiB. Correct. Fix as T2. Test: [T03](../src/C03-byte-sum/stringzilla-icelake/README.md) |
 
 ## Performance: scan, string, regex
 
@@ -70,7 +66,6 @@ Full evidence still needed for partly tested items:
 | H5 | `levenshtein/skylake.h:237-240`, `icelake.h:80` | Inter-Sequence | One lane group; rule says interleave two. | 1 vs 2 groups | H (M gain) | open |
 | H6 | `levenshtein/icelake.h:216-219` transpose | Inter-Sequence | 4 merge-masked ZMM loads, not XMM + inserts. | transpose alone | H | open |
 | H7 | `intersect/icelake.h:206, 214-215, 316` | Hash probing [C02 is insert only] | 4-way gathers/scatters; no prefetch beyond L3. | scalar probe/insert, table sizes | M | open |
-| H8 | `intersect/icelake.h:179-185, 289-296` | Short keys | 4 XMM loads + inserts (fine for scattered keys). | tape input, one 64 B window | L | [C12]: window pays only without a fit check; batches that skip long keys are not adjacent (not timed) |
 | H9 | `cipher/icelake.h:467, 498` GHASH | GHASH | 8 blocks per reduction (rule: 16 → 29, 32 → 40 vs 16 GB/s). | store 16 powers | H | open |
 | H10 | `cipher/icelake.h:541-545` (called `:816`) | GHASH tail | One reduction per tail block. | 112 B messages | H | open |
 | H11 | `cipher/icelake.h:707-717` GCM bytes | §2 STLF | Masked store then 16 B reload. | 1–15 B updates | M | open |
@@ -106,9 +101,9 @@ Full evidence still needed for partly tested items:
 | U3 | `utf8_sentences/icelake.h:127-145` | Gate rare paths | 18-range OLetter loop on every window. | gate it | H | open |
 | U4 | `utf8_runes/icelake.h:248`; `utf8_tokens/icelake.h:283-287` | 256-byte LUT | 4 `vpermb` on 16 dwords, not 2 `vpermi2b` on 64 bytes. | isolated lookup | H | open |
 | U5 | `utf8_runes/icelake.h:286`; `utf8_graphemes/icelake.h:89`; `utf8_wordbreaks/icelake.h:185-210` | Register pressure | 16 lanes per pass; tables reloaded, spills likely. | read asm | M-H | open; [C11]: reloading itself costs nothing once ≥16 vectors are live (StringZilla asm not read) |
-| U6 | `utf8_runes/icelake.h:339-346`; `utf8_wordbreaks/icelake.h:257-282`; `utf8_linebreaks/icelake.h:121, 378-380` | Property tables | Gathers, including compress→gather→expand; line breaks gathers a constant U+FFFD. [C10]: in L1/L2 with light shuffle work the gather is ~15% faster than scalar loads (keep; not a shuffle-port saving when shuffle-bound). Compress there narrows 64 byte lanes, which the tested dword `cge` does not model. Constant gather untested. | precompute constant | M | open (constant only) |
+| U6 | `utf8_runes/icelake.h:339-346`; `utf8_wordbreaks/icelake.h:257-282`; `utf8_linebreaks/icelake.h:121, 378-380` | Property tables | Gathers, including compress→gather→expand; line breaks gathers a constant U+FFFD. [C10]: in L1/L2 with light shuffle work the gather is ~15% faster than scalar loads (keep; not a shuffle-port saving when shuffle-bound). Compress there narrows 64 byte lanes, which the tested dword `cge` does not model. Constant gather untested. | precompute constant | M | confirmed slower on malformed input: broadcasting the U+FFFD byte takes 0.86–0.98x the time with 1 bad byte in 16 ([test](../src/C10-gather-shuffle/stringzilla/README.md)); other gathers fine per [C10] |
 | U7 | `utf8_graphemes/icelake.h:75-330` | ASCII path | No 128-entry fast path. | ASCII benchmark | H | open |
-| U8 | `utf8_graphemes/icelake.h:335-398` | Per-codepoint | Compress then compares, not `pext` of test masks. | both variants | L | [C11] minimal kernel: compress ties or beats `pext` at 16–19 classes; byte space faster unless most classes are shifted; real kernel not timed |
+| U8 | `utf8_graphemes/icelake.h:335-398` | Per-codepoint | Compress then compares, not `pext` of test masks. | both variants | L | confirmed slower, slightly: `pext` of per-lane masks takes 0.95–0.99x the time of compress ([test](../src/C11-many-masks/stringzilla/README.md)) |
 | U9 | `utf8_wordbreaks/icelake.h:146` | 128-entry LUT | 2 `vpermb` + blend, not 1 `vpermi2b`. | ASCII benchmark | H (small) | open |
 | U10 | `utf8_wordbreaks/icelake.h:162, 463-475` | Property tables | 87+69 range scans when ZWJ present. | ZWJ-heavy text | M | open |
 | U11 | `utf8_runes/icelake.h:520-540` count | Counting hits | Byte accumulators + `vpsadbw`, not unrolled `popcnt`. | L1 A/B | H | open |

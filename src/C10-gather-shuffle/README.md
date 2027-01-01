@@ -29,7 +29,7 @@ Columns: `dense` rows `none gather set stk [perm]` (`byte` rows: `gather set`), 
 ## Coverage
 - Correctness, against a scalar model of the whole loop body (including the shuffles): every variant, shape and `S`; 0–200 lanes (all 64 byte offsets at `S`=16, offsets 0 and 63 otherwise), from the start of a buffer and ending at a guard page; lengths within 17 of 1024, 4096 and 65536; input and table fills 0x00, 0x7F, 0x80, 0xFF and random. Tables and output end at guard pages.
 - Speed: tables of 64 B–1 KB, 16 KB, 512 KB, 16, 64 and 256 MB (byte tables 1 KB–64 MB); both CCDs; sparse masks with 0, 1, 2, 4, 8, 12, 16 and random 0–16 lanes at random positions; `BENCH_LENS` (in lanes) and mixed 0–256 at offsets 0 and 1.
-- Not covered: shuffles other than `vpermb` (`vpermi2b`, `vpcompressb`, `vpexpandb`), surrounding ALU or load-heavy work, two independent gathers per iteration, XMM/YMM gathers, `i64gather`, prefetch, huge pages, several threads or an SMT sibling. StringZilla's kernels were not run.
+- Not covered: shuffles other than `vpermb` (`vpermi2b`, `vpcompressb`, `vpexpandb`), surrounding ALU or load-heavy work, two independent gathers per iteration, XMM/YMM gathers, `i64gather`, prefetch, huge pages, several threads or an SMT sibling. StringZilla's kernels are not run by this benchmark; [stringzilla/](stringzilla/README.md) times one gathered constant in its line-break kernel (with one bad byte in 16, broadcasting the byte takes 0.86–0.98x the time).
 
 ## Baseline
 9900X3D, cycles per 16 lanes, dword tables of 16 KB (both CPUs agree):
