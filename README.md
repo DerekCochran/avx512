@@ -1,6 +1,6 @@
-# avx512
+# avx512 agent
 
-An agent file for writing fast, correct AVX-512 intrinsics on the AMD Ryzen 9 9900X3D (Zen 5), with code that lets others test its claims.
+An agent file for writing fast, correct AVX-512 intrinsics on the AMD Ryzen 9 9900X3D (Zen 5), with code that lets others test its claims.  Since AI can have issues with lots of directions for different use cases, I am limiting this to AVX 512 intrinsics.  I will eventually duplicate this for AVX2.
 
 | Path | Contents |
 |---|---|

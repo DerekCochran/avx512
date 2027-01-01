@@ -7,3 +7,4 @@ Verdicts: **confirmed** (timing and cause tested), **cause inferred** (timing te
 | ID | Agent section | Claim | Verdict | Test and evidence |
 |---|---|---|---|---|
 | C01 | Compare / Early-Exit Scans | A line-bounded masked head loses on short, early-mismatch and mixed-length compares | confirmed | [src/C01-compare-line-head](../src/C01-compare-line-head/README.md) |
+| C02 | Batched Hash-Table Probing | Vector insert loses on new, hot and collision-free keys, wins on duplicate-heavy ones; serial leftovers beat vector retry rounds | not isolated (gather isolated in L1 only) | [src/C02-hash-insert](../src/C02-hash-insert/README.md) |
