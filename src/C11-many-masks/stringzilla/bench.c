@@ -1,4 +1,4 @@
-/* U8: StringZilla's sz_utf8_graphemes_icelake (compress, then compare) vs compare per lane, then pext. */
+/* StringZilla's sz_utf8_graphemes_icelake (compress, then compare) vs compare per lane, then pext. */
 #include <stringzilla/utf8_graphemes/serial.h>
 #include "bench.h"
 

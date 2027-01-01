@@ -1,4 +1,4 @@
-/* H8: StringZilla's sz_intersect_icelake vs the same routine loading 4 short keys with one 64 B window. */
+/* StringZilla's sz_intersect_icelake vs the same routine loading 4 short keys with one 64 B window. */
 #include <stringzilla/intersect/serial.h>
 #include "bench.h"
 

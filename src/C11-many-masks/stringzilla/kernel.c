@@ -1,4 +1,4 @@
-/* U8: one object per variant, KERNEL names it. run.sh picks the header copy. */
+/* One object per variant, KERNEL names it. run.sh picks the header copy. */
 #include <stringzilla/utf8_graphemes/icelake.h>
 
 size_t KERNEL(char const *text, size_t length, size_t *lengths, size_t capacity) {

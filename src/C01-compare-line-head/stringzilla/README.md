@@ -1,6 +1,6 @@
 # C01 on StringZilla: `sz_order_skylake_` with its line-bounded head
 
-Observation T1 in [stringzilla-observations.md](../../../tmp/stringzilla-observations.md). This times StringZilla's real kernel against claim [C01](../README.md), so `run_all.sh` does not run it.
+This times StringZilla's real kernel against claim [C01](../README.md), so `run_all.sh` does not run it.
 
 **Finding:** mixed. The head makes StringZilla 1.2–5x slower on many short and early-mismatch compares, and faster (0.7–0.85x the time) on misaligned 4 KB compares and a few late-mismatch lengths.
 

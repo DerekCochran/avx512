@@ -6,7 +6,7 @@
      if (replacement) {
 -        __m512i const replacement_indices_u8x64 = sz_utf8_linebreaks_bmp_flat_index_icelake_(
 -            _mm512_set1_epi8((char)0xFF), _mm512_set1_epi8((char)0xFD));
-+        // U6 variant: U+FFFD is a constant, so read its one table byte and broadcast it.
++        // Variant: U+FFFD is a constant, so read its one table byte and broadcast it.
 +        __m512i const replacement_indices_u8x64 = _mm512_set1_epi8((char)sz_utf8_linebreaks_flat_bmp_[
 +            (sz_size_t)sz_utf8_linebreaks_bmp_page_lut_[0xFF] * 256 + 0xFD]);
          palette_indices_u8x64 = _mm512_mask_mov_epi8(palette_indices_u8x64, _cvtu64_mask64(replacement),

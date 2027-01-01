@@ -1,6 +1,6 @@
 # C12 on StringZilla: a 64 B window in `sz_intersect_icelake`
 
-Observation H8 in [stringzilla-observations.md](../../../tmp/stringzilla-observations.md). This times StringZilla's real routine against claim [C12](../README.md), so `run_all.sh` does not run it.
+This times StringZilla's real routine against claim [C12](../README.md), so `run_all.sh` does not run it.
 
 **Finding:** StringZilla's 4 XMM loads are the right choice. The routine cannot know that keys are adjacent, so a window needs a fit check, and it did not pay even when every batch fit.
 

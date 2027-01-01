@@ -1,6 +1,6 @@
 # B01: `rfind` misses overlapping suffixes for needles over 256 bytes
 
-Observation B1 in [stringzilla-observations.md](../../tmp/stringzilla-observations.md). This checks StringZilla itself, not a claim in the agent file, so `run_all.sh` does not run it.
+This checks StringZilla itself, not a claim in the agent file, so `run_all.sh` does not run it.
 
 **Finding:** confirmed in `sz_rfind_with_suffix_` (`include/stringzilla/find/serial.h`) at `10b12748`. After a suffix hit whose prefix did not match, the next search dropped `suffix_length` bytes too many, so an overlapping match was missed. Serial, Westmere and Haswell were affected; Skylake has its own search.
 

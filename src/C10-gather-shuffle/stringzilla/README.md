@@ -1,6 +1,6 @@
 # C10 on StringZilla: a gathered constant in the line-break kernel
 
-Observation U6 in [stringzilla-observations.md](../../../tmp/stringzilla-observations.md). This times StringZilla's real kernel next to claim [C10](../README.md), so `run_all.sh` does not run it.
+This times StringZilla's real kernel next to claim [C10](../README.md), so `run_all.sh` does not run it.
 
 **Finding:** StringZilla is slower on malformed UTF-8: any window with an invalid byte gathers the U+FFFD table entry 64 times. With one bad byte in 16, broadcasting that one byte takes 0.86–0.98x the time; the gain fades as bad bytes get rarer. Its other gathers are not covered here.
 

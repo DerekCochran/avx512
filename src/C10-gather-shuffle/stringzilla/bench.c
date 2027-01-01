@@ -1,4 +1,4 @@
-/* U6: StringZilla's sz_utf8_linebreaks_icelake (gathers a constant U+FFFD) vs broadcasting the table byte. */
+/* StringZilla's sz_utf8_linebreaks_icelake (gathers a constant U+FFFD) vs broadcasting the table byte. */
 #include <stringzilla/utf8_linebreaks/serial.h>
 #include "bench.h"
 

@@ -11,9 +11,9 @@ cp "$SZ/include/stringzilla/intersect/icelake.h" "$tmp/include/stringzilla/inter
 patch -s -d "$tmp" -p1 <variant.patch
 flags="-O3 -march=znver5 -falign-loops=64 -Wall -D_GNU_SOURCE -DSTRINGZILLA_HEADER_ONLY=1 -I$SZ/include -I$SZ/c"
 $CC $flags -DKERNEL=sz_xmm -c kernel.c -o "$tmp/xmm.o"
-$CC -I"$tmp/include" $flags -DKERNEL=sz_w64 -DH08_VARIANT=1 -c kernel.c -o "$tmp/w64.o"
-$CC -I"$tmp/include" $flags -DKERNEL=sz_w64u -DH08_VARIANT=2 -c kernel.c -o "$tmp/w64u.o"
-$CC -I"$tmp/include" $flags -DKERNEL=sz_w64z -DH08_VARIANT=3 -c kernel.c -o "$tmp/w64z.o"
+$CC -I"$tmp/include" $flags -DKERNEL=sz_w64 -DWINDOW_VARIANT=1 -c kernel.c -o "$tmp/w64.o"
+$CC -I"$tmp/include" $flags -DKERNEL=sz_w64u -DWINDOW_VARIANT=2 -c kernel.c -o "$tmp/w64u.o"
+$CC -I"$tmp/include" $flags -DKERNEL=sz_w64z -DWINDOW_VARIANT=3 -c kernel.c -o "$tmp/w64z.o"
 CC="$CC -I../../common -DSTRINGZILLA_HEADER_ONLY=1 -DSZ_REV=\"$(git -C "$SZ" describe --always --dirty)\" -I$SZ/include -I$SZ/c"
 CC="$CC $tmp/xmm.o $tmp/w64.o $tmp/w64u.o $tmp/w64z.o"
 (. ../../common/run.sh)

@@ -1,6 +1,6 @@
 # C03 on StringZilla: `sz_bytesum_icelake_` with two cursors
 
-Observation T3 in [stringzilla-observations.md](../../../tmp/stringzilla-observations.md). This times StringZilla's real kernel against claim [C03](../README.md), so `run_all.sh` does not run it. [C06](../../C06-bytesum-saturate/README.md) had timed only a model of the same shape.
+This times StringZilla's real kernel against claim [C03](../README.md), so `run_all.sh` does not run it. [C06](../../C06-bytesum-saturate/README.md) had timed only a model of the same shape.
 
 **Finding:** StringZilla is slower from 65 B to about 1 MiB (up to 2.6x), and ties above that. Against `sz_bytesum_skylake_`, it is at most 13% faster (16 KB) and up to 1.36x slower at 128 B–1 KB.
 

@@ -4,12 +4,12 @@
  #if STRINGZILLA_TARGET_ICELAKE
  #if STRINGZILLA_FAMILY_INTERSECT
  
-+/* H8 variant: one 64 B window when all 4 keys fit in it, else the original 4 XMM loads.
-+ * H08_VARIANT 1 masks the window load; 2 loads it unmasked unless it would cross a page; 3 is 2 with
++/* Variant: one 64 B window when all 4 keys fit in it, else the original 4 XMM loads.
++ * WINDOW_VARIANT 1 masks the window load; 2 loads it unmasked unless it would cross a page; 3 is 2 with
 + * the fit check and index built from the views in one ZMM. */
 +STRINGZILLA_INLINE __m512i sz_h08_load4_(sz_string_view_t const *batch) {
 +    sz_size_t const first = (sz_size_t)batch[0].start;
-+#if H08_VARIANT == 3
++#if WINDOW_VARIANT == 3
 +    /* The 4 views are 64 B of {start, length}, one per 128-bit lane: check the fit and build the index in registers. */
 +    __m512i const relative = _mm512_sub_epi64(_mm512_loadu_si512((void const *)batch),
 +                                              _mm512_maskz_set1_epi64(0x55, (long long)first));
@@ -33,7 +33,7 @@
 +    if (((o1 | o2 | o3) < 64) & (e1 <= 64) & (e2 <= 64) & (e3 <= 64)) {
 +        sz_size_t const end = sz_max_of_two(sz_max_of_two(e0, e1), sz_max_of_two(e2, e3));
 +        __m512i window;
-+#if H08_VARIANT == 2
++#if WINDOW_VARIANT == 2
 +        /* Empty keys may point at unmapped memory, so an empty span stays masked. */
 +        if (end && (first & 4095) <= 4096 - 64) window = _mm512_loadu_si512((void const *)batch[0].start);
 +        else

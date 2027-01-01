@@ -7,7 +7,7 @@
 -    __m512i const dense_descriptors_u8x64 = _mm512_maskz_compress_epi8(start_mask_m64, descriptors_per_lane_u8x64);
 -    sz_u64_t const dense_boundary = sz_utf8_graphemes_window_boundaries_icelake_(dense_descriptors_u8x64,
 -                                                                                 (int)result.codepoint_count, carry);
-+    // U8 variant: build each class mask over byte lanes, then `pext` it into the dense codepoint domain.
++    // Variant: build each class mask over byte lanes, then `pext` it into the dense codepoint domain.
 +    (void)start_mask_m64;
 +    sz_u64_t const valid = (result.codepoint_count >= 64) ? ~0ull : ((1ull << result.codepoint_count) - 1);
 +    sz_utf8_graphemes_window_masks_t masks = sz_utf8_graphemes_build_masks_icelake_(descriptors_per_lane_u8x64, ~0ull);

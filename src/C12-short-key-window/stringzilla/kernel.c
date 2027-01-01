@@ -1,4 +1,4 @@
-/* H8: one object per variant, KERNEL names it. run.sh picks the header copy and H08_VARIANT. */
+/* One object per variant, KERNEL names it. run.sh picks the header copy and WINDOW_VARIANT. */
 #include <stringzilla/intersect/icelake.h>
 
 sz_status_t KERNEL(sz_strings_view_t const *a, sz_strings_view_t const *b, sz_size_t *count, sz_size_t *a_positions,
