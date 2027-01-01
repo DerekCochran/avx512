@@ -9,11 +9,27 @@ Audited: `/home/djc/git/StringZilla` at `71e4ca7a` (6.0.0-rc.1). Rules: [avx512.
 - Conf: confidence that the code differs as described (H/M/L), not that fixing it helps.
 - Status: `open` until worked, one item per session.
 
+## How to work an item
+
+- Order: B items first (possible correctness bugs), then T3, then the rest.
+- Remove an item only once the **real StringZilla code** has been tested and shown to have no issue. A model kernel or a partial asm check is not enough.
+- Check results against the serial version: small and large inputs, odd offsets, edge cases.
+
+Full evidence still needed for partly tested items:
+
+| ID | So far | Still needed |
+|---|---|---|
+| F6 | gcc-14 Georgian loop: no vector reload (asm) | every script's loop, GCC and Clang; time against force-inline |
+| H8 | [C12] fixed 4-key model | time the real routine, with variable key counts and longer keys |
+| U8 | [C11] model kernel | time both variants inside the real grapheme kernel |
+| U6 | [C10] model loop supports keeping gathers | constant U+FFFD gather vs precomputed constant in the real line-break kernel |
+| T3 | [C06] model: 0.45–0.75x; results correct | time the real `sz_bytesum_icelake` vs 4× `vpsadbw` across sizes and offsets |
+
 ## Correctness
 
 | ID | Where | Observation | How to test | Conf | Status |
 |---|---|---|---|---|---|
-| B1 | `find/serial.h:785-801` `sz_rfind_with_suffix_` | Old bug 3 only partly fixed: `haystack_length = remaining - 1` skips overlapping suffixes. Should be `remaining + suffix_length - 1`; recheck the early return too. | needle `b` + 299×`a`, haystack needle + `a`: expect offset 0, predicted NULL | H | open |
+| B1 | `find/serial.h:785-801` `sz_rfind_with_suffix_` | Old bug 3 only partly fixed: `haystack_length = remaining - 1` skips overlapping suffixes. Should be `remaining + suffix_length - 1`; recheck the early return too. | needle `b` + 299×`a`, haystack needle + `a`: expect offset 0, predicted NULL | H | confirmed (Serial, Westmere, Haswell; not Skylake); fixed in `1975796e` on local branch `fix/rfind-overlapping-suffix`, not merged. Test: [B01](../src/B01-rfind-suffix/README.md) |
 | B2 | `utf8_sentences/icelake.h:52-80` cold compact | Classifies at most 32 codepoints but expands `popcnt(cold_starts)` lanes; upper bytes undefined. Malformed input only. | 64+ bytes of `\xEF`; fuzz vs serial | H (M visible) | open |
 | B3 | `utf8_wordbreaks/icelake.h:257-282, 323-329` | Same 32-lane limit; valid letters can land past lane 32. | ~35×`\xE8` then 3-byte letters; vs serial | M | open |
 | B4 | `utf8_graphemes/icelake.h:485` driver | `break`s on a window with no codepoint start; may merge the rest into one cluster. Serial behaviour not checked. | 100+×`\x80` mid-text; vs serial | L | open |
@@ -31,7 +47,6 @@ Audited: `/home/djc/git/StringZilla` at `71e4ca7a` (6.0.0-rc.1). Rules: [avx512.
 | ID | Where | Rule | Observation | How to test | Conf | Status |
 |---|---|---|---|---|---|---|
 | S1 | `find/skylake.h:329` `sz_find_strings_skylake` | Substring (tape) | Steps every string in a block, not only candidates. | ns/string, 4 B–1 KB, no candidates | H | open |
-| S2 | `find/skylake.h:179-181` | Substring (compare bytes) | Chains `mask_cmpeq`. | independent compares + `kand` | H | done [C05]: no issue; chaining is not slower in cache |
 | S3 | `find/icelake.h:115-135, 204-210` byteset | Byte Sets | Longer nibble sequence instead of 2× `vpermb`; no 1-value/range path. | compare with `sz_strings_classify_icelake_` | H | open |
 | S4 | `regex/icelake.h:67-74` `find_prefixes` | Teddy | 3 overlapping loads, not 1 load + shifts. | swap and time | H | open |
 | S5 | `strings/serial.h:367` and similar | Find-all | Restarts byteset find per hit and rebuilds filters. [C07]: the restart is the cost (~5 ns/hit vs 0.4–1 drained); rebuilding broadcast filters measured free. | dense escapes | H | open |
@@ -99,19 +114,6 @@ Audited: `/home/djc/git/StringZilla` at `71e4ca7a` (6.0.0-rc.1). Rules: [avx512.
 | U11 | `utf8_runes/icelake.h:520-540` count | Counting hits | Byte accumulators + `vpsadbw`, not unrolled `popcnt`. | L1 A/B | H | open |
 | U12 | `utf8_tokens/icelake.h:74-75, 166-167` | Byte Sets #1 | Extra compares instead of `sub`+`cmple`; ungated multibyte. | time it | M (small) | open |
 | U13 | `utf8_linebreaks/icelake.h:550-581` | §2 | Side arrays stored, then read by scalar. | profile | L | open |
-
-## Possible gaps or errors in the agent file
-
-| ID | Observation | Status |
-|---|---|---|
-| A1 | "Mask the compare": ANDing the result mask is equally correct. | done [C05]: correct and equally fast |
-| A2 | [C03] "u32 lanes wrap" holds for `vpdpbusd`, not the saturating `vpdpbusds`. | done [C06]: saturates at half the range; StringZilla sum correct |
-| A3 | No guidance on reverse search or per-call setup cost under restarts. | done [C07]: reverse = forward speed; top-down drain 1.4x; broadcast setup free, byte-list build not |
-| A4 | Nothing on non-inlined calls clobbering ZMM registers (F6). | done [C08]: spills only via pointer/unseen callee; state costs, constants don't |
-| A5 | No-prefetch evidence covers pair/Teddy scans, not variable-advance transcoding (F5). | done [C09]: rule holds with unmasked loads (except L2 +7–11%, short steps 7–32%), fails with per-iteration masked loads |
-| A6 | StringZilla uses gathers to relieve shuffle-port pressure; check the gather rules inside those kernels (U6). | done [C10]: port-relief rationale refuted; gather still ~15% ahead in L1/L2 at light shuffle load |
-| A7 | No guidance for ~15–19 class masks or multi-KB lookups under register pressure. | done [C11]: byte space or compress by shift count; hoisting tables gains nothing at ≥16 live |
-| A8 | Short keys: StringZilla windows 128 bytes with `permutex2var`; the rule covers only 64. | done [C12]: 64 B only if all keys ≤16 B; 128 B window lost to XMM loads (fixed 4-key kernel) |
 
 ## Coverage
 
