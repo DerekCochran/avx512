@@ -35,6 +35,30 @@ Every claim must test, and list in its `README.md` what it does not cover:
 - **Speed:** `BENCH_LENS` and mixed lengths; early, middle, late and absent hits; `BENCH_SETS`, visiting the whole set with `visit_order()`.
 
 ## Add or update a claim
-1. Create `src/Cnn-name/` with `bench.c` (print `PASS:` or `FAIL` for the scalar check), `run.sh`, `check.py` and `README.md`. Shared code is in `common/`; copy C01's `run.sh`.
-2. Record the baseline on a 9900X3D: `OUT=results.txt ./run.sh`.
-3. Tag the statement `[Cnn]` in the agent file and add a row, with its verdict, to the evidence mapping.
+1. Create `src/Cnn-name/` with exactly these files (shared code is in `common/`):
+
+   | File | Content |
+   |---|---|
+   | `bench.c` | Starts `/* Cnn: ...`; prints `PASS:` or `FAIL` for the scalar check, then the timing rows |
+   | `run.sh` | Unmodified copy of C01's |
+   | `check.py` | Docstring starts `"""Assertions behind claim Cnn:`; `check(lines)` returns `(name, value, ok)` |
+   | `README.md` | Layout below |
+   | `results.txt` | Committed baseline, written by `run.sh` only |
+
+   `results.local.txt` is written by runs and ignored by git. An extra source file that `run.sh` does not build is allowed only for a manual check, and must be described under Coverage.
+2. Write `README.md` with these lines and headings, in this order. Use `###` for anything extra.
+
+   ```markdown
+   # Cnn: title
+   **Claim:** ...
+   **Verdict:** ...
+   **Run:** `./run.sh` (writes `results.local.txt`; the committed baseline is `results.txt`).
+   ## Variants
+   ## Coverage        (correctness, speed, and a "Not covered:" line)
+   ## Baseline
+   ## Causes          (each marked confirmed or inferred)
+   ## Not isolated    (write "Nothing." if empty)
+   ```
+3. Put every timing run under the same lock if several people or agents share the machine: `flock /tmp/avx512-bench.lock ./run.sh`.
+4. Record the baseline on a 9900X3D: `OUT=results.txt ./run.sh`.
+5. Tag the statement `[Cnn]` in the agent file and add a row, with its verdict, to the evidence mapping, keeping rows in ID order.

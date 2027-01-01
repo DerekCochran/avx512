@@ -1,17 +1,17 @@
 # C10: does a gather help a shuffle-heavy loop body?
 
-**Claim tested:** in a loop that is busy with cross-lane shuffles, `vpgatherdd` beats scalar or register alternatives for a 16-lane dword lookup because it uses the load ports and leaves the shuffle ports free.
+**Claim:** in a loop that is busy with cross-lane shuffles, `vpgatherdd` beats scalar or register alternatives for a 16-lane dword lookup because it uses the load ports and leaves the shuffle ports free.
 
 **Verdict:** refuted as stated, with a narrower win. In L1/L2 `gather` is about 15% faster than 16 scalar loads + `setr` while shuffle work is light to moderate, but once shuffles are the bottleneck it costs *more* shuffle-side time than the scalar forms. Up to 1 KB, register permutes beat it everywhere measured; far beyond L3, scalar loads do.
 
 **Run:** `./run.sh` (writes `results.local.txt`; the committed baseline is `results.txt`). About 35 s.
 
-## Loop body
+## Variants
 Per 16 lanes: load 16 dwords, `S` = 0, 4, 16, 32 or 64 `vpermb`, one lookup, store 64 B. The index is `(input + per-iteration key) & mask`, so the whole table is visited.
 - `par`: the `vpermb` form four chains that do not depend on the lookup; their XOR joins the result.
 - `ser`: `S/2` chained `vpermb` produce the index and `S/2` consume the result.
 
-## Variants
+### Lookups
 | Name | Lookup |
 |---|---|
 | `none` | no lookup (shuffle work alone) |

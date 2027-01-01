@@ -6,7 +6,7 @@
 
 **Run:** `./run.sh` (writes `results.local.txt`; the committed baseline is `results.txt`).
 
-## Kernel
+## Variants
 Each 64-byte block goes through one helper (ASCII fold, then `W` add/xor pairs, 3 constants of its own plus the fold's). The caller ORs `K` probe compares, counts the hits, and updates `S` chained byte accumulators (loop-carried). All 36 combinations of `K` = 1, 4, 8, 16; `S` = 0, 4, 8; `W` = 1, 8, 32.
 
 | Variant | Helper |
@@ -15,6 +15,12 @@ Each 64-byte block goes through one helper (ASCII fold, then `W` add/xor pairs, 
 | `call` | direct call to `static noinline` (GCC may use IPA register allocation) |
 | `abi` | direct call to `noipa`: the caller assumes the plain ABI, as for another translation unit without LTO |
 | `ptr` | call through a `volatile` function pointer |
+
+## Coverage
+- Correctness, against a byte loop: all 36 configurations and 4 variants; random data: every length 0–260 at 64 offsets from both a start and an end guard page; fills 0x00, 0x7F, 0x80, 0xFF: the same lengths at 3 offsets; lengths within 65 bytes of 4 KB (every 5th).
+- `peak` rows: all configurations, offsets 0 and 1.
+- `sum` rows (ns/call), for (4,0,1) and (8,4,8): `BENCH_LENS` and mixed 0–256, offsets 0 and 1, `BENCH_SETS` in shuffled order. With one-block calls `abi` also pays once per call to set up its frame and spill (3.3 vs 2.6 ns at 64 B, (4,0,1), L1).
+- Not covered: early exit (every kernel counts the whole input), `k` registers live across calls, two helpers per block, helpers large enough to clobber most registers (then `call` must spill too), vector arguments by pointer, LTO, shared libraries (`-fPIC` exported symbols), Clang and MSVC (Clang does not enable IPA register allocation by default; not tested, expect `abi` behaviour), offsets other than 0 and 1 for speed.
 
 ## Baseline
 9900X3D, 16 KB in L1, core cycles per block (both CPUs within 10%):
@@ -43,11 +49,8 @@ Asm (`objdump -d -M intel`, `call_4_4_1` vs `abi_4_4_1`): `call` keeps probes in
 - **State costs, constants do not (timing confirmed, cause inferred):** with `S` = 0, `abi`/`call` is 1.00–1.15. With `S` > 0 and `W` = 1 it adds 4–7 cycles, not growing from `S` = 4 to 8, which fits store-forwarding latency in the loop-carried chain rather than store throughput. Longer helpers hide it (`W` = 32: <= 1.1).
 - **`call` over `inl` (inferred):** about 2 cycles: call/return, and the helper rebuilds its constants (`mov` + `vpbroadcast`) on every call instead of once per loop.
 
-## StringZilla (observation F6, asm only, not timed)
+### StringZilla (observation F6, asm only, not timed)
 At commit `71e4ca7a`, compiled with `gcc-14 -O3 -march=znver5`: the Georgian uncased-search loop in `sz_utf8_uncased_search_icelake` calls its `noinline` alarm and fold helpers, yet keeps the block in `zmm6` and the probes in `zmm7`–`zmm10` across them. It reloads a 16-bit mask and shift counts from the stack, no ZMM. Other scripts' loops and other compilers were not checked.
 
-## Coverage
-- Correctness, against a byte loop: all 36 configurations and 4 variants; random data: every length 0–260 at 64 offsets from both a start and an end guard page; fills 0x00, 0x7F, 0x80, 0xFF: the same lengths at 3 offsets; lengths within 65 bytes of 4 KB (every 5th).
-- `peak` rows: all configurations, offsets 0 and 1.
-- `sum` rows (ns/call), for (4,0,1) and (8,4,8): `BENCH_LENS` and mixed 0–256, offsets 0 and 1, `BENCH_SETS` in shuffled order. With one-block calls `abi` also pays once per call to set up its frame and spill (3.3 vs 2.6 ns at 64 B, (4,0,1), L1).
-- Not covered: early exit (every kernel counts the whole input), `k` registers live across calls, two helpers per block, helpers large enough to clobber most registers (then `call` must spill too), vector arguments by pointer, LTO, shared libraries (`-fPIC` exported symbols), Clang and MSVC (Clang does not enable IPA register allocation by default; not tested, expect `abi` behaviour), offsets other than 0 and 1 for speed.
+## Not isolated
+- Whether the cost of loop-carried state is store-forwarding latency (inferred above).

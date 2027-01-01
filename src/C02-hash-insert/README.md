@@ -43,6 +43,8 @@ CPU 2, 16 KB table, `spread`, 1/4 load, ns/key: `scalar` 0.45, `vhash` 0.88, `ld
 - **`vpconflictq` (no measurable cost):** `ga_sc` and `nocf` stay within 10% of each other.
 - **Scatter (not the problem):** it beats the loop over winners (`ld_sc` vs `ld_st`). It is not free with an empty mask: `hot`, where nearly every key is present, is faster with the loop.
 - **Duplicates (inferred):** `ga_sc` has under a quarter of `scalar`'s branch misses on `half` in L1, because hits and wins are both handled by masks.
+
+## Not isolated
 - **`new` at 1/4 load (not isolated):** `ga_sc` is slower despite fewer branch misses.
 - **Beyond L1 (not isolated):** the gather-vs-loads gap shrinks, and `vhash`, which only vectorizes the hash, is about 3x slower than `scalar` on `spread` at 16 MB although the probe loops compile identically.
 - **`retry` (not isolated):** it has the fewest branch misses and is slower than `ga_sc` everywhere. Likely each round's gather waits for the previous one.

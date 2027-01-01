@@ -22,8 +22,13 @@ Each builds the first 16 B of 4 keys, zero-padded, in 4 ZMM lanes, followed by t
 
 `*nb` are valid only when all keys are at most 16 B.
 
-## Baseline (CPU 2; CPU 8 is similar)
-16 KB of keys (L1), shuffled, ns per 4 keys. `miss` is `w64` branch misses per 4 keys.
+## Coverage
+- Correctness against a scalar reference: every fixed length 0..140 and mixtures, 0..40 and 127..131 keys, all 64 start offsets, tapes starting at the start of a buffer and ending against a guard page, offsets ending against a guard page.
+- Timing: CPUs 2 and 8 of a 9900X3D, gcc 14, 16 KB to 256 MB, sequential and shuffled batches.
+- Not covered: StringZilla's actual routine, which takes a variable number of keys per window and hashes longer keys in several blocks; greedy variable-count windows; anything past the 16 B prefix; scattered (non-tape) keys; batches that skip long keys and so are not adjacent; other CPUs or compilers.
+
+## Baseline
+CPU 2 (CPU 8 is similar). 16 KB of keys (L1), shuffled, ns per 4 keys. `miss` is `w64` branch misses per 4 keys.
 
 | Key lengths | batches over 64 B | `xmm` | `w64` | `w64c` | `w128` | `w64nb` | `w64cnb` | miss |
 |---|---|---|---|---|---|---|---|---|
@@ -44,9 +49,6 @@ Each builds the first 16 B of 4 keys, zero-padded, in 4 ZMM lanes, followed by t
 ## Causes
 - Confirmed by a controlled pair: the fallback cost follows the fallback share and branch misses (the length rows above). The tape-end cost follows the mapping of the following page (guard vs mid) and goes away with unmasked loads from a copy.
 - Inferred: the guard-page cost is a masked-load microcode assist. The cost of the fit check when it never fails (`w64` vs `w64nb`) is extra front-end work.
-- Not isolated: why unmasked ZMM loads are over 2x faster than masked ones in large sequential sets. `xmmu` removes the mask from the XMM loads and is not faster, so "masked" alone does not explain it. Also why `w64s` is slower than `w64c` in L1.
 
-## Coverage
-- Correctness against a scalar reference: every fixed length 0..140 and mixtures, 0..40 and 127..131 keys, all 64 start offsets, tapes starting at the start of a buffer and ending against a guard page, offsets ending against a guard page.
-- Timing: CPUs 2 and 8 of a 9900X3D, gcc 14, 16 KB to 256 MB, sequential and shuffled batches.
-- NOT covered: StringZilla's actual routine, which takes a variable number of keys per window and hashes longer keys in several blocks; greedy variable-count windows; anything past the 16 B prefix; scattered (non-tape) keys; batches that skip long keys and so are not adjacent; other CPUs or compilers.
+## Not isolated
+- Why unmasked ZMM loads are over 2x faster than masked ones in large sequential sets. `xmmu` removes the mask from the XMM loads and is not faster, so "masked" alone does not explain it. Also why `w64s` is slower than `w64c` in L1.

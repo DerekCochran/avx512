@@ -1,6 +1,6 @@
 # C09: software prefetch in a variable-advance transcoding loop
 
-**Claim under test:** "no software prefetch in sequential loops" (so far measured on pair and Teddy scans) also holds for a load, transform, store loop whose advance depends on the data, such as a UTF-8 case fold.
+**Claim:** "no software prefetch in sequential loops" (so far measured on pair and Teddy scans) also holds for a load, transform, store loop whose advance depends on the data, such as a UTF-8 case fold.
 
 **Verdict:** it depends on the load.
 - With `_mm512_maskz_loadu_epi8` and a runtime mask on every iteration, **refuted**: one read prefetch gains 20–26% in L2/L3 and 2–2.5x in DRAM for 49–64 B steps.
@@ -8,7 +8,7 @@
 
 **Run:** `./run.sh` (writes `results.local.txt`; the committed baseline is `results.txt`).
 
-## Loop
+## Variants
 Classify a 64 B source window, add 32 to ASCII upper case, store 64 B, then advance source and destination by the same amount.
 
 | Mode | Advance |
@@ -19,7 +19,7 @@ Classify a 64 B source window, add 32 to ASCII upper case, store 64 B, then adva
 
 `masked` uses a masked load every iteration; `plain` masks only the tail.
 
-## Variants
+### Prefetch forms
 `none` and `none2` (A/A control); `sz4` (StringZilla's four prefetches, T0 and T1); `r256`–`r4096` (one T0 read prefetch that far ahead); `w512`–`w4096` (one write prefetch); `rw1024` (both).
 
 ## Coverage

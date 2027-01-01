@@ -1,8 +1,7 @@
 # C11: many class masks, and lookup tables under register pressure
 
-**Claim (a):** with 8–19 classes, compare class bytes in byte space (carry-ripple over continuations) when at most about half the classes feed a shift. If every class does, byte space still wins up to 12, ties compress at 16, and `maskz_compress` of the class bytes first wins at 19. Between the two dense forms, `pext` of each compare mask wins up to 12 classes, compress wins at 16–19 with every class shifted.
-
-**Claim (b):** hoisting a 512 B–2 KB `permutex2var` table out of the loop helps only while the table stays in registers. With 16 live vectors, hoisting and reloading tie; with 24–32 live and 2 KB, reloading from `.rodata` is faster. Hoisting also costs the table load on every call.
+**Claim:** (a) With 8–19 classes, compare class bytes in byte space (carry-ripple over continuations) when at most about half the classes feed a shift. If every class does, byte space still wins up to 12, ties compress at 16, and `maskz_compress` of the class bytes first wins at 19. Between the two dense forms, `pext` of each compare mask wins up to 12 classes, compress wins at 16–19 with every class shifted.
+(b) Hoisting a 512 B–2 KB `permutex2var` table out of the loop helps only while the table stays in registers. With 16 live vectors, hoisting and reloading tie; with 24–32 live and 2 KB, reloading from `.rodata` is faster. Hoisting also costs the table load on every call.
 
 **Verdict:** confirmed for the measured orderings. Causes are partly inferred.
 

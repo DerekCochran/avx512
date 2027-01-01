@@ -6,7 +6,9 @@
 
 **Run:** `./run.sh` (writes `results.local.txt`; the committed baseline is `results.txt`).
 
-## Semantics
+## Variants
+
+### Semantics
 `_mm512_dpbusd(s)_epi32(acc, a, b)`: `a` is **unsigned**, `b` is **signed**. Bytes against ones must be `(acc, data, ones)`: swapped, 0xFF counts as -1.
 
 | 0xFF input, last exact length | Bytes |
@@ -18,7 +20,7 @@
 | `vpdpbusds`, 4 accumulators | 538,976,256 |
 | `vpdpbusd`, 4 accumulators | 1,077,952,512 |
 
-## Variants
+### Kernels
 | Name | Kernel |
 |---|---|
 | `sad4` | `vpsadbw`, 4 accumulators |
