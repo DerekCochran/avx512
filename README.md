@@ -1,1 +1,15 @@
 # avx512
+
+An agent file for writing fast, correct AVX-512 intrinsics on the AMD Ryzen 9 9900X3D (Zen 5), with code that lets others test its claims.
+
+| Path | Contents |
+|---|---|
+| [.github/agents/avx512.agent.md](.github/agents/avx512.agent.md) | The agent instructions |
+| [docs/avx512agent_evidence.md](docs/avx512agent_evidence.md) | Mapping from claim tags in the agent file to tests |
+| [src/](src/README.md) | Benchmarks, committed results and how to verify them |
+
+## Verify on your machine
+```bash
+src/run_all.sh
+```
+See [src/README.md](src/README.md) for requirements, how to compare with the committed results, and a prompt for AI verification. Only tagged statements have tests so far.

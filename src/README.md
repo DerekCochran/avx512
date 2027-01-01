@@ -1,0 +1,40 @@
+# Claim tests
+
+## Requirements
+- Linux on x86-64 with the AVX-512 subsets listed in the agent file. The claims are about the Ryzen 9 9900X3D; results on other CPUs show where they do not transfer.
+- `gcc-14` or newer (`CC=gcc-15` to override), Python 3, `taskset`, `lscpu`.
+- Branch-miss checks need `sudo sysctl -w kernel.perf_event_paranoid=2`. Without it they report `n/a`.
+
+## Run
+```bash
+src/run_all.sh                 # every claim, then the comparison
+CPUS="3 9" src/run_all.sh      # choose CPUs (default: "2 8" on a 9900X3D, else 0)
+```
+**Why two CPUs:** the 9900X3D has two core complex dies (CCDs) with different L3 caches, because only one has 3D V-Cache. A working set can fit in L3 on one and spill to DRAM on the other, so each claim is timed on both.
+
+| Logical CPUs | L3 | Default test CPU |
+|---|---|---|
+| 0–5, 12–17 | 96 MB (3D V-Cache) | 2 |
+| 6–11, 18–23 | 32 MB | 8 |
+
+Numbering can differ between systems; check yours with `lscpu -e` (the last number in the cache column identifies the L3). On other CPUs, pick one CPU per distinct L3.
+
+Run on an idle machine. This writes `results.local.txt` per claim and `src/report.local.txt`; none are committed, and `results.txt` is not touched.
+
+## Read the report
+Each row is an assertion behind a claim, shown for the committed results and yours. Times are ratios between variants, because absolute nanoseconds differ between machines. Rows are keyed by CPU number, so with different CPUs one column reads `missing`. Rerun a failing claim before drawing a conclusion.
+
+## Verify the agent file with AI
+After `src/run_all.sh`, give an AI assistant this prompt:
+
+> Read `.github/agents/avx512.agent.md` and `docs/avx512agent_evidence.md`. For each claim ID, read its directory in `src/`: `README.md`, the benchmark, `check.py`, `results.txt`, `results.local.txt`, and `src/report.local.txt`. Report whether (1) the benchmark really tests the claim, (2) every number and cause in the agent text is supported by the results, and (3) local results disagree with committed ones. List untagged statements in the agent file as unverified. Do not edit anything.
+
+## Required coverage
+Every claim must test, and list in its `README.md` what it does not cover:
+- **Correctness:** buffers from `guarded()` so over-reads fault; every length past twice the vector width and each size threshold; all alignments; every match or mismatch position; several matches in one input; bytes 0x00, 0x7F, 0x80 and 0xFF.
+- **Speed:** `BENCH_LENS` and mixed lengths; early, middle, late and absent hits; `BENCH_SETS`, visiting the whole set with `visit_order()`.
+
+## Add or update a claim
+1. Create `src/Cnn-name/` with `bench.c` (print `PASS:` or `FAIL` for the scalar check), `run.sh`, `check.py` and `README.md`. Shared code is in `common/`; copy C01's `run.sh`.
+2. Record the baseline on a 9900X3D: `OUT=results.txt ./run.sh`.
+3. Tag the statement `[Cnn]` in the agent file and add a row, with its verdict, to the evidence mapping.
