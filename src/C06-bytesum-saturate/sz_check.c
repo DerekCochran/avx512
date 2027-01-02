@@ -1,5 +1,7 @@
 /* Manual check of StringZilla's public sz_bytesum_icelake (not part of run.sh):
- * gcc-14 -O3 -march=znver5 -D_GNU_SOURCE -I../common -I$SZ/include -I$SZ/c sz_check.c && ./a.out */
+ * From this directory: sh ../common/check_cpu.sh avx512f avx512vl avx512bw avx512dq \
+ * avx512vbmi avx512vnni bmi bmi2 aes vaes sha && gcc-15 -O3 -march=native \
+ * -D_GNU_SOURCE -I../common -I$SZ/include -I$SZ/c sz_check.c && ./a.out */
 #include <stringzilla/hash/icelake.h>
 #include "bench.h"
 

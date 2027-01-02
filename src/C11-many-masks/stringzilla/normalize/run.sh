@@ -4,9 +4,13 @@ set -e
 cd "$(dirname "$0")"
 SZ=${SZ:-../../../../../StringZilla}
 SZ=$(cd "$SZ" && pwd)
-CC=${CC:-gcc-14}
+CC=${CC:-gcc-15}
+CHECK_CC=$CC
+REQUIRED_FEATURES="avx512f avx512vl avx512bw avx512dq avx512vbmi avx512vbmi2 bmi bmi2"
+CHECK_CPU=../../../common/check_cpu.sh
+CC="$CHECK_CC" sh "$CHECK_CPU" $REQUIRED_FEATURES || exit $?
 tmp=$(mktemp -d)
-flags="-O3 -march=znver5 -falign-loops=64 $EXTRA -Wall -D_GNU_SOURCE -DSTRINGZILLA_HEADER_ONLY=1 -I$SZ/include -I$SZ/c"
+flags="-O3 -march=native -falign-loops=64 $EXTRA -Wall -D_GNU_SOURCE -DSTRINGZILLA_HEADER_ONLY=1 -I$SZ/include -I$SZ/c"
 
 # $1: variant name; the rest: sed expressions applied to copies of both backend headers.
 variant() {

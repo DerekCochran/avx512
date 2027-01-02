@@ -1,8 +1,11 @@
 # Claim tests
 
 ## Requirements
-- Linux on x86-64 with the AVX-512 subsets listed in the agent file. The claims are about the Ryzen 9 9900X3D; results on other CPUs show where they do not transfer.
-- `gcc-14` or newer (`CC=gcc-15` to override), Python 3, `taskset`, `lscpu`.
+- Linux on x86-64. The claims are about the Ryzen 9 9900X3D; results on other CPUs show where they do not transfer.
+- `gcc-15` by default (`CC` can select another GCC), Python 3, `taskset`, `lscpu`.
+- Runners build with `-march=native` and check the features required by each test. A test missing a required feature prints `SKIP` and exits 77 before building or running. The aggregate runner continues with other claims, reports skips separately, and exits 77 if any were skipped (or 1 if a test failed). StringZilla-backed tests conservatively check their backend target attributes. Results are specific to the CPU tested.
+- Run on CPUs with homogeneous features: `-march=native` targets the CPU where compilation runs, while benchmarks run on the CPUs selected by `CPUS`.
+- Check the runner logic with `sh src/common/test_check_cpu.sh` and `sh src/common/test_run_all.sh`.
 - Branch-miss checks need `sudo sysctl -w kernel.perf_event_paranoid=2`. Without it they report `n/a`.
 
 ## Run
@@ -30,7 +33,7 @@ After `src/run_all.sh`, give an AI assistant this prompt:
 > Read `.github/agents/avx512.agent.md` and `docs/avx512agent_evidence.md`. For each claim ID, read its directory in `src/`: `README.md`, the benchmark, `check.py`, `results.txt`, `results.local.txt`, and `src/report.local.txt`. Report whether (1) the benchmark really tests the claim, (2) every number and cause in the agent text is supported by the results, and (3) local results disagree with committed ones. List untagged statements in the agent file as unverified. Do not edit anything.
 
 ## Required coverage
-Every claim must test, and list in its `README.md` what it does not cover:
+Every claim must test, and list in its `README.md` what it does not cover (a claim of kind `fact` in the [evidence file](../docs/avx512agent_evidence.md) needs only the correctness part):
 - **Correctness:** buffers from `guarded()` so over-reads fault; every length past twice the vector width and each size threshold; all alignments; every match or mismatch position; several matches in one input; bytes 0x00, 0x7F, 0x80 and 0xFF.
 - **Speed:** `BENCH_LENS` and mixed lengths; early, middle, late and absent hits; `BENCH_SETS`, visiting the whole set with `visit_order()`.
 
@@ -40,7 +43,7 @@ Every claim must test, and list in its `README.md` what it does not cover:
    | File | Content |
    |---|---|
    | `bench.c` | Starts `/* Cnn: ...`; prints `PASS:` or `FAIL` for the scalar check, then the timing rows |
-   | `run.sh` | Unmodified copy of C01's |
+   | `run.sh` | Copy C01's and set `REQUIRED_FEATURES` to every ISA feature used by this test |
    | `check.py` | Docstring starts `"""Assertions behind claim Cnn:`; `check(lines)` returns `(name, value, ok)` |
    | `README.md` | Layout below |
    | `results.txt` | Committed baseline, written by `run.sh` only |
@@ -63,4 +66,4 @@ Every claim must test, and list in its `README.md` what it does not cover:
    ```
 3. Put every timing run under the same lock if several people or agents share the machine: `flock /tmp/avx512-bench.lock ./run.sh`.
 4. Record the baseline on a 9900X3D: `OUT=results.txt ./run.sh`.
-5. Tag the statement `[Cnn]` in the agent file and add a row, with its verdict, to the evidence mapping, keeping rows in ID order.
+5. Fill in the claim's Verdict and Test in the [evidence file](../docs/avx512agent_evidence.md). A claim with no row yet is added there first; see "Add or test a claim".
