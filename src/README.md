@@ -1,8 +1,11 @@
 # Claim tests
 
 ## Requirements
-- Linux on x86-64 with the AVX-512 subsets listed in the agent file. The claims are about the Ryzen 9 9900X3D; results on other CPUs show where they do not transfer.
-- `gcc-14` or newer (`CC=gcc-15` to override), Python 3, `taskset`, `lscpu`.
+- Linux on x86-64. The claims are about the Ryzen 9 9900X3D; results on other CPUs show where they do not transfer.
+- `gcc-15` by default (`CC` can select another GCC), Python 3, `taskset`, `lscpu`.
+- Runners build with `-march=native` and check the features required by each test. A test missing a required feature prints `SKIP` and exits 77 before building or running. The aggregate runner continues with other claims, reports skips separately, and exits 77 if any were skipped (or 1 if a test failed). StringZilla-backed tests conservatively check their backend target attributes. Results are specific to the CPU tested.
+- Run on CPUs with homogeneous features: `-march=native` targets the CPU where compilation runs, while benchmarks run on the CPUs selected by `CPUS`.
+- Check the runner logic with `sh src/common/test_check_cpu.sh` and `sh src/common/test_run_all.sh`.
 - Branch-miss checks need `sudo sysctl -w kernel.perf_event_paranoid=2`. Without it they report `n/a`.
 
 ## Run
@@ -40,7 +43,7 @@ Every claim must test, and list in its `README.md` what it does not cover:
    | File | Content |
    |---|---|
    | `bench.c` | Starts `/* Cnn: ...`; prints `PASS:` or `FAIL` for the scalar check, then the timing rows |
-   | `run.sh` | Unmodified copy of C01's |
+   | `run.sh` | Copy C01's and set `REQUIRED_FEATURES` to every ISA feature used by this test |
    | `check.py` | Docstring starts `"""Assertions behind claim Cnn:`; `check(lines)` returns `(name, value, ok)` |
    | `README.md` | Layout below |
    | `results.txt` | Committed baseline, written by `run.sh` only |

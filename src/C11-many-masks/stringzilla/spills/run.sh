@@ -4,11 +4,11 @@
 set -e
 cd "$(dirname "$0")"
 SZ=${SZ:-../../../../../StringZilla}
-CC=${CC:-gcc-14}
+CC=${CC:-gcc-15}
 OUT=${OUT:-results.local.txt}
 obj=$(mktemp)
 trap 'rm -f "$obj"' EXIT
-$CC -O3 -march=znver5 -falign-loops=64 -D_GNU_SOURCE -DSTRINGZILLA_HEADER_ONLY=1 -I"$SZ/include" -I"$SZ/c" \
+$CC -O3 -march=native -falign-loops=64 -D_GNU_SOURCE -DSTRINGZILLA_HEADER_ONLY=1 -I"$SZ/include" -I"$SZ/c" \
     -c kernels.c -o "$obj"
 {
     date -I
