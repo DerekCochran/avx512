@@ -10,13 +10,13 @@ The only output is **one Markdown document about one flow**. Do not edit source 
 The implementation agent has **none** of your context: not the AVX-512 rules, not this skill, not this chat. Everything it needs must be in the document.
 
 ## 0. Check the rules are loaded
-The rules are the document titled "Hand-Rolled AVX-512 Performance Oportunities" (the `avx512` agent). If it is not in your context, stop and ask the user to select the `avx512` agent. A subagent without them was started wrongly: it returns that as a failure and writes nothing.
+The rules are the document titled "Hand-Rolled AVX-512 Performance Opportunities" (the `avx512` agent). It holds **guardrails** (`G1`, `G2`, ...), which always apply, and **opportunities** (`O1`, `O2`, ...), which you evaluate one by one. If it is not in your context, stop and ask the user to select the `avx512` agent. A subagent without them was started wrongly: it returns that as a failure and writes nothing.
 
 ## 1. Check the scope
-A **flow** is one operation, from its public entry point to its result: the callers and dispatch that lead to the kernel, the loops before and after it, and **every** kernel chosen by size or alignment inside it. Several size-class kernels for one operation are one flow. Different operations (find, reverse find, hash, ...) are different flows.
+A **flow** is one operation, from its public entry point to its result: the callers and dispatch that lead to the kernel, the loops before and after it, and **every** kernel chosen by size or alignment inside it. Several size-class kernels for one operation are one flow. Operations that callers use independently (find, reverse find, hash, ...) are different flows. If real callers run two or more of them on the same data, that sequence is one flow, and fusing them into one kernel is a proposal to evaluate. Never combine operations only because their code looks alike.
 
 - One flow: go to step 2.
-- A repository, directory, "everything", or anything with more than one flow: **do not analyze it.** Say that you will not analyze more than one flow at a time, offer to run one subagent per AVX-512 flow, and warn that each one evaluates every rule, so token use grows with the number of flows. Wait for the answer, then follow [Many flows](#many-flows).
+- A repository, directory, "everything", or anything with more than one flow: **do not analyze it.** Say that you will not analyze more than one flow at a time, offer to run one subagent per AVX-512 flow, and warn that each one evaluates every opportunity, so token use grows with the number of flows. Wait for the answer, then follow [Many flows](#many-flows).
 
 ## 2. Trace the flow
 Read the code, do not infer it. Record:
@@ -50,10 +50,10 @@ Verbatim excerpts of the whole hot path: pre-loops, dispatch, kernels, tails.
 ### Build, test and benchmark
 Exact commands and the existing test files.
 
-## Opportunities
-### O1: <title>
+## Proposals
+### P1: <title>
 **Where:** file:line
-**Rules:** 12, 40 (row numbers under Rule evaluation)
+**Rules:** O17, G4
 **Change:** what to do, with intrinsics or a code sketch.
 **Expected effect:** measured figures from the rules with their conditions, or "untested".
 **Risks:** semantics, over-reads, alignment, register pressure, other platforms.
@@ -63,42 +63,42 @@ Exact commands and the existing test files.
 ## Combinations
 | Set | Effect | Why | Test and benchmark |
 |---|---|---|---|
-| O1+O2 | compatible, conflict, subsumes or unknown | ... | ... |
+| P1+P2 | compatible, conflict, subsumes or unknown | ... | ... |
 | ALL | ... | ... | ... |
 
-## Rule evaluation
-| # | Section | Rule | Verdict | Reason |
-|---|---|---|---|---|
+## Opportunity evaluation
+| ID | Verdict | Reason |
+|---|---|---|
 
 ## Implementation protocol
 
 ## Rules that apply to this flow
 ````
 
-### Evaluate every rule
-Go through the rules in your context from top to bottom, section by section. Give **every** bullet, numbered item, table row and standalone rule paragraph its own numbered row, with its first few words under Rule. Do not group, summarize or elide rows ("the UTF-8 rules are not relevant" is not allowed). Then walk the rules a second time and add any row you missed.
+### Evaluate every opportunity
+Write one row for **every** opportunity, in numeric order, from `O1` to the "Last used" number stated at the top of the rules. Do not group, summarize or elide rows ("O56-O67 not relevant" is not allowed). Judge each one by its **When** line against the code you traced. The operation's topic is never a reason for `NO`: a technique first used for hashing or UTF-8 applies wherever the code has that shape. Guardrails get no row.
 
 | Verdict | Meaning | Reason must contain |
 |---|---|---|
-| `USE` | Changes or constrains what the implementation does | The opportunities (`O1`), or `constraint: ...` |
-| `ALREADY` | The code already follows it | `file:line` |
+| `USE` | Worth doing here | The proposals (`P1`) |
+| `ALREADY` | The code already does it | `file:line` |
 | `NO` | Does not apply or would not pay | Why, in terms of this flow |
 
-Where one rule points to another ("see below", a snippet), judge both. A `NO` on speed grounds needs a measured figure from the rules or a fact about this flow; if you cannot tell, make it an opportunity to be benchmarked.
+A `NO` on speed grounds needs a measured figure from the rules or a fact about this flow; if you cannot tell, make it a proposal to be benchmarked.
 
-### Find opportunities and combine them
-- After the rule pass, look again at the flow as a whole: fold pre-loops into kernels, share loads or masks across steps, merge or re-tune size classes, batch across calls. Add what no single rule covers.
-- Keep one change per opportunity, so it can be measured alone.
-- Give **every pair** of opportunities its own row, plus `ALL` when there are three or more. Ask what happens when both are done: do they share a load, table or loop; does one remove the other's benefit; do registers, ports or code size run out; do the measured figures still hold in the new loop shape?
+### Find proposals and combine them
+- After the evaluation, look again at the flow as a whole: fold pre-loops into kernels, share loads or masks across steps, merge or re-tune size classes, batch across calls. Add what no single opportunity covers.
+- Keep one change per proposal, so it can be measured alone.
+- Give **every pair** of proposals its own row, plus `ALL` when there are three or more. Ask what happens when both are done: do they share a load, table or loop; does one remove the other's benefit; do registers, ports or code size run out; do the measured figures still hold in the new loop shape?
 - A combination that may beat its parts, or needs both to pay off, must say how to test and benchmark it.
 
 ## 4. Make it self-contained
 - **Implementation protocol:** copy all of [protocol.md](./protocol.md), word for word.
-- **Rules that apply to this flow:** copy in full, word for word, every rule marked `USE` or `ALREADY`, including its figures, limits, anti-patterns and code snippets. Always include the Target Contract, the benchmarking rules and the Mandatory Pre-Output Audit. A row number or a summary is not enough.
+- **Rules that apply to this flow:** copy in full, word for word, **every** guardrail and every opportunity marked `USE` or `ALREADY`, with their IDs, figures, limits, anti-patterns and code snippets. An ID or a summary is not enough.
 
-Then check that every rule has a row, every opportunity has every field, every pair has a combination row, and every `USE` rule appears in the copied rules. Fix what is missing.
+Then check that every opportunity has a row, every proposal has every field, every pair has a combination row, and every rule ID named in the document appears in the copied rules. Fix what is missing.
 
-Reply with the plan's path and a short list of the opportunities.
+Reply with the plan's path and a short list of the proposals.
 
 ## Many flows
 Only after the user accepts.
@@ -109,7 +109,7 @@ Only after the user accepts.
    Follow <absolute path>/avx512-plan/SKILL.md for exactly one flow: <flow>.
    Repository: <path>. Entry point(s): <names>. Files: <paths>. User's request: <verbatim>.
    Write docs/plan/<flow-name>.md. Do not start subagents or analyze other flows.
-   Return the path and the opportunity titles.
+   Return the path and the proposal titles.
    ```
 4. Finish by listing the plans and any flow that failed. Do not merge them.
 
