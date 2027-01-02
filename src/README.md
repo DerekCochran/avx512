@@ -33,7 +33,7 @@ After `src/run_all.sh`, give an AI assistant this prompt:
 > Read `.github/agents/avx512.agent.md` and `docs/avx512agent_evidence.md`. For each claim ID, read its directory in `src/`: `README.md`, the benchmark, `check.py`, `results.txt`, `results.local.txt`, and `src/report.local.txt`. Report whether (1) the benchmark really tests the claim, (2) every number and cause in the agent text is supported by the results, and (3) local results disagree with committed ones. List untagged statements in the agent file as unverified. Do not edit anything.
 
 ## Required coverage
-Every claim must test, and list in its `README.md` what it does not cover:
+Every claim must test, and list in its `README.md` what it does not cover (a claim of kind `fact` in the [evidence file](../docs/avx512agent_evidence.md) needs only the correctness part):
 - **Correctness:** buffers from `guarded()` so over-reads fault; every length past twice the vector width and each size threshold; all alignments; every match or mismatch position; several matches in one input; bytes 0x00, 0x7F, 0x80 and 0xFF.
 - **Speed:** `BENCH_LENS` and mixed lengths; early, middle, late and absent hits; `BENCH_SETS`, visiting the whole set with `visit_order()`.
 
@@ -66,4 +66,4 @@ Every claim must test, and list in its `README.md` what it does not cover:
    ```
 3. Put every timing run under the same lock if several people or agents share the machine: `flock /tmp/avx512-bench.lock ./run.sh`.
 4. Record the baseline on a 9900X3D: `OUT=results.txt ./run.sh`.
-5. Tag the statement `[Cnn]` in the agent file and add a row, with its verdict, to the evidence mapping, keeping rows in ID order.
+5. Fill in the claim's Verdict and Test in the [evidence file](../docs/avx512agent_evidence.md). A claim with no row yet is added there first; see "Add or test a claim".
