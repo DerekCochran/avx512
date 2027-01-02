@@ -9,6 +9,15 @@ An agent file for writing fast, correct AVX-512 intrinsics on the AMD Ryzen 9 99
 | [.github/agents/avx512.agent.md](.github/agents/avx512.agent.md) | The agent instructions |
 | [docs/avx512agent_evidence.md](docs/avx512agent_evidence.md) | Mapping from claim tags in the agent file to tests |
 | [src/](src/README.md) | Benchmarks, committed results and how to verify them |
+| [.github/skills/avx512-plan/](.github/skills/avx512-plan/SKILL.md) | Skill that writes a performance plan for one code flow |
+
+## Planning skill
+Select the `avx512` agent, then run `/avx512-plan <function or flow>`. It writes `docs/plan/<flow>.md` in the analyzed repository: a self-contained plan that another agent can implement without these rules.
+
+It handles one flow per document. Asked to analyze a repository, it offers to run one `avx512` subagent per flow, one at a time.
+
+> [!WARNING]
+> **This uses a lot of tokens.** To stop the AI skipping rules, every plan gives a verdict and a reason for every rule, for every flow. The rules are also loaded again for each subagent, and the ones that apply are copied into each plan. Analyzing a whole repository multiplies all of this by the number of flows. Check the flow list before you accept it.
 
 ## Verify on your machine
 ```bash
